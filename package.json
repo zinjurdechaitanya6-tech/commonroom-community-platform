@@ -1,0 +1,7 @@
+{
+  "name": "commonroom-community",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A cozy real-time home for your community.",
+  "scripts": { "start": "node server.js" }
+}

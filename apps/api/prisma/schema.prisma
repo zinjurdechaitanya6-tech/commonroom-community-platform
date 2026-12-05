@@ -1,0 +1,524 @@
+// Commonroom PostgreSQL Prisma Schema
+// Aligned with docs/01_architecture.md (Step 2: Data Model).
+// Note: Ephemeral presence and typing indicators are intentionally omitted; they live in Redis.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum WorkspaceRole {
+  ADMIN
+  MOD
+  MEMBER
+}
+
+enum RoomType {
+  PUBLIC_CHANNEL
+  PRIVATE_CHANNEL
+  DM
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+}
+
+enum FileStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum NotificationType {
+  MENTION
+  POST_REPLY
+  COMMENT_REPLY
+  VOTE
+  DM_MESSAGE
+  MODERATION
+  SYSTEM
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ModerationActionType {
+  HIDE
+  DELETE
+  LOCK
+  UNLOCK
+  WARN
+  MUTE
+  BAN
+  UNBAN
+  DISMISS_REPORT
+}
+
+enum ModerationTargetType {
+  POST
+  COMMENT
+  MESSAGE
+  USER
+}
+
+enum WebhookEventType {
+  POST_CREATED
+  MESSAGE_CREATED
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+// ============================================================================
+// Users & Workspaces
+// ============================================================================
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  username     String    @unique
+  passwordHash String
+  displayName  String
+  avatarKey    String?
+  bio          String?
+  deletedAt    DateTime? // Soft-delete preserves community posts, comments, messages & moderation audit history
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  memberships           WorkspaceMembership[]
+  posts                 Post[]
+  comments              Comment[]
+  votes                 Vote[]
+  bookmarks             Bookmark[]
+  roomParticipations    RoomParticipant[]
+  messages              Message[]
+  uploadedFiles         FileObject[]
+  receivedNotifications Notification[]        @relation("NotificationRecipient")
+  actedNotifications    Notification[]        @relation("NotificationActor")
+  submittedReports      Report[]              @relation("ReportReporter")
+  reportsAgainst        Report[]              @relation("ReportTargetUser")
+  moderationActions     ModerationAction[]    @relation("ModerationActor")
+  createdWebhooks       WebhookEndpoint[]     @relation("WebhookCreator")
+  refreshSessions       RefreshSession[]
+}
+
+model RefreshSession {
+  id                  String    @id @default(cuid())
+  userId              String
+  familyId            String
+  tokenHash           String    @unique
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedBySessionId String?
+  createdAt           DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships       WorkspaceMembership[]
+  categories        Category[]
+  tags              Tag[]
+  posts             Post[]
+  rooms             Room[]
+  files             FileObject[]
+  notifications     Notification[]
+  reports           Report[]
+  moderationActions ModerationAction[]
+  webhookEndpoints  WebhookEndpoint[]
+  webhookDeliveries WebhookDelivery[]
+}
+
+model WorkspaceMembership {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+// ============================================================================
+// Forum: Categories, Tags, Posts, Comments, Votes, Bookmarks
+// ============================================================================
+
+model Category {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  slug        String
+  description String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  posts     Post[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, position])
+}
+
+model Tag {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  slug        String
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  posts     PostTag[]
+
+  @@unique([workspaceId, slug])
+}
+
+model Post {
+  id          String    @id @default(cuid())
+  workspaceId String
+  categoryId  String
+  authorId    String?
+  title       String
+  body        String
+  isPinned    Boolean   @default(false)
+  isLocked    Boolean   @default(false)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  tags        PostTag[]
+  comments    Comment[]
+  votes       Vote[]
+  bookmarks   Bookmark[]
+  attachments FileObject[]
+  reports     Report[]
+
+  // Application-level enforcement: categoryId must belong to the same workspaceId.
+  @@index([workspaceId, deletedAt, isPinned, createdAt])
+  @@index([workspaceId, categoryId, deletedAt, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model PostTag {
+  postId String
+  tagId  String
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  // Application-level enforcement: tag.workspaceId must match post.workspaceId.
+  @@id([postId, tagId])
+  @@index([tagId])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  postId    String
+  authorId  String?
+  parentId  String?
+  body      String
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  votes   Vote[]
+  reports Report[]
+
+  // Application-level enforcement: if parentId is set, parent.postId must equal postId.
+  @@index([postId, deletedAt, createdAt])
+  @@index([parentId, createdAt])
+  @@index([authorId])
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String?
+  commentId String?
+  value     Int      @default(1) // +1 or -1; enforced via SQL CHECK constraint
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  // Enforced in SQL migration: exactly one of postId or commentId must be non-null.
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@index([postId])
+  @@index([commentId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt])
+}
+
+// ============================================================================
+// Realtime Chat: Rooms (Channels & DMs), Participants, Messages
+// ============================================================================
+
+model Room {
+  id          String   @id @default(cuid())
+  workspaceId String
+  type        RoomType
+  name        String?
+  slug        String?
+  description String?
+  dmKey       String?
+  isArchived  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  participants RoomParticipant[]
+  messages     Message[]
+
+  // Application-level enforcement for channel-versus-DM room rules:
+  // - PUBLIC_CHANNEL / PRIVATE_CHANNEL: name and slug are required; dmKey must be null.
+  // - DM: name and slug must be null; dmKey (sorted participant IDs) prevents duplicate DMs;
+  //   requires >= 2 RoomParticipant rows and membership check before read/write/join.
+  // - PRIVATE_CHANNEL: requires RoomParticipant membership for access.
+  @@unique([workspaceId, slug])
+  @@unique([workspaceId, dmKey])
+  @@index([workspaceId, type, isArchived])
+}
+
+model RoomParticipant {
+  id         String    @id @default(cuid())
+  roomId     String
+  userId     String
+  lastReadAt DateTime?
+  joinedAt   DateTime  @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Application-level enforcement: user must hold WorkspaceMembership in room.workspaceId.
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id        String      @id @default(cuid())
+  roomId    String
+  authorId  String?
+  type      MessageType @default(TEXT)
+  body      String?
+  deletedAt DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  room        Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  author      User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  attachments FileObject[]
+  reports     Report[]
+
+  // Application-level enforcement:
+  // - TEXT messages require non-empty body (also enforced via SQL CHECK constraint).
+  // - IMAGE / FILE messages may omit body (null) and require >= 1 linked FileObject
+  //   whose raw bytes live in Object Storage.
+  @@index([roomId, deletedAt, createdAt])
+  @@index([authorId, createdAt])
+}
+
+// ============================================================================
+// Object Storage File Metadata (raw bytes live in Object Storage)
+// ============================================================================
+
+model FileObject {
+  id          String     @id @default(cuid())
+  workspaceId String
+  uploaderId  String?
+  postId      String?
+  messageId   String?
+  filename    String
+  mimeType    String
+  sizeBytes   Int
+  storageKey  String     @unique
+  status      FileStatus @default(PENDING)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  uploader  User?     @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  post      Post?     @relation(fields: [postId], references: [id], onDelete: SetNull)
+  message   Message?  @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  // Application-level enforcement: at most one of postId or messageId should be attached,
+  // and the attached target must belong to the same workspaceId.
+  @@index([workspaceId, status, createdAt])
+  @@index([postId])
+  @@index([messageId])
+}
+
+// ============================================================================
+// Notifications, Reports & Moderation
+// ============================================================================
+
+model Notification {
+  id             String           @id @default(cuid())
+  workspaceId    String
+  recipientId    String
+  actorId        String?
+  type           NotificationType
+  entityType     String?
+  entityId       String?
+  idempotencyKey String?          @unique
+  payload        Json?
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  recipient User      @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User?     @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([recipientId, readAt, createdAt])
+  @@index([workspaceId, recipientId, createdAt])
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  workspaceId  String
+  reporterId   String?
+  reason       String
+  details      String?
+  status       ReportStatus @default(OPEN)
+  postId       String?
+  commentId    String?
+  messageId    String?
+  targetUserId String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reporter          User?              @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  post              Post?              @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment           Comment?           @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  message           Message?           @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  targetUser        User?              @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: Restrict)
+  moderationActions ModerationAction[]
+
+  // Enforced in SQL migration: exactly one of postId, commentId, messageId, or targetUserId must be non-null.
+  @@index([workspaceId, status, createdAt])
+  @@index([reporterId])
+}
+
+model ModerationAction {
+  id          String               @id @default(cuid())
+  workspaceId String
+  actorId     String
+  reportId    String?
+  actionType  ModerationActionType
+  targetType  ModerationTargetType
+  targetId    String
+  reason      String?
+  expiresAt   DateTime?
+  createdAt   DateTime             @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User      @relation("ModerationActor", fields: [actorId], references: [id], onDelete: Restrict)
+  report    Report?   @relation(fields: [reportId], references: [id], onDelete: SetNull)
+
+  // Application-level enforcement: actorId must hold ADMIN or MOD role in workspaceId;
+  // targetId must reference a valid entity matching targetType within workspaceId.
+  @@index([workspaceId, createdAt])
+  @@index([targetType, targetId])
+  @@index([reportId])
+}
+
+// ============================================================================
+// Workspace Webhooks & Delivery Audit
+// ============================================================================
+
+model WebhookEndpoint {
+  id              String             @id @default(cuid())
+  workspaceId     String
+  createdById     String?
+  url             String
+  description     String?
+  events          WebhookEventType[]
+  secretEncrypted String
+  isActive        Boolean            @default(true)
+  revokedAt       DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  workspace  Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User?             @relation("WebhookCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries WebhookDelivery[]
+
+  @@index([workspaceId, isActive, revokedAt])
+}
+
+model WebhookDelivery {
+  id             String                @id @default(cuid())
+  endpointId     String
+  workspaceId    String
+  eventType      WebhookEventType
+  eventId        String
+  idempotencyKey String                @unique
+  payload        Json
+  status         WebhookDeliveryStatus @default(PENDING)
+  attemptCount   Int                   @default(0)
+  responseStatus Int?
+  lastError      String?
+  deliveredAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  endpoint  WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, createdAt])
+  @@index([workspaceId, status])
+}

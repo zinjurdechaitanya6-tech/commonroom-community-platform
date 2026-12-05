@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build and generated outputs
+dist/
+.next/
+out/
+build/
+coverage/
+apps/api/src/generated/prisma/
+
+# Test and QA artifacts
+playwright-report/
+test-results/
+blob-report/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS and local workspace files
+.DS_Store
+Thumbs.db
+Proof/

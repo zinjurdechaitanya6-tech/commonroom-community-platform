@@ -1,0 +1,152 @@
+{
+  "channels": [
+    "general",
+    "introductions",
+    "show-and-tell",
+    "help-desk"
+  ],
+  "threads": [
+    {
+      "id": "t1",
+      "title": "What are you building this week?",
+      "body": "A little space to share what’s on your workbench — tiny experiments and big launches both welcome. What are you working on?",
+      "author": "Maya Chen",
+      "avatar": "MC",
+      "color": "lilac",
+      "tag": "Weekly prompt",
+      "channel": "general",
+      "votes": 28,
+      "comments": 12,
+      "time": 1796491659555,
+      "pinned": true,
+      "status": "open"
+    },
+    {
+      "id": "t2",
+      "title": "I finally shipped my first open-source contribution 🎉",
+      "body": "It was a small docs fix, but pressing that merge button felt huge. Thanks to everyone who helped me get unstuck!",
+      "author": "Alex Rivera",
+      "avatar": "AR",
+      "color": "peach",
+      "tag": "Milestone",
+      "channel": "show-and-tell",
+      "votes": 19,
+      "comments": 8,
+      "time": 1796485899555,
+      "pinned": false,
+      "status": "open"
+    },
+    {
+      "id": "t3",
+      "title": "Any good resources for learning CSS grid?",
+      "body": "I understand the basics but I’m still getting tripped up by nested layouts. What helped it click for you?",
+      "author": "Sam Okafor",
+      "avatar": "SO",
+      "color": "mint",
+      "tag": "Question",
+      "channel": "help-desk",
+      "votes": 12,
+      "comments": 15,
+      "time": 1796475099555,
+      "pinned": false,
+      "status": "open"
+    },
+    {
+      "id": "t4",
+      "title": "New here — excited to be part of the room!",
+      "body": "I’m a student exploring product design and front-end development. Looking forward to learning with everyone.",
+      "author": "Jamie Park",
+      "avatar": "JP",
+      "color": "blue",
+      "tag": "Introduction",
+      "channel": "introductions",
+      "votes": 9,
+      "comments": 6,
+      "time": 1796464299555,
+      "pinned": false,
+      "status": "open"
+    }
+  ],
+  "messages": {
+    "general": [
+      {
+        "id": "m1",
+        "user": "Priya Shah",
+        "avatar": "PS",
+        "color": "peach",
+        "text": "morning everyone ☀️ what’s on your playlist today?",
+        "time": 1796491179555
+      },
+      {
+        "id": "m2",
+        "user": "Maya Chen",
+        "avatar": "MC",
+        "color": "lilac",
+        "text": "lo-fi beats and a very large cup of coffee ☕",
+        "time": 1796491419555
+      },
+      {
+        "id": "m3",
+        "user": "Jordan Lee",
+        "avatar": "JL",
+        "color": "mint",
+        "text": "just shared my little weekend project in show & tell!",
+        "time": 1796492139555
+      },
+      {
+        "id": "m4",
+        "user": "Priya Shah",
+        "avatar": "PS",
+        "color": "peach",
+        "text": "heading over now 👀",
+        "time": 1796492199555
+      },
+      {
+        "id": "m5",
+        "user": "Alex Rivera",
+        "avatar": "AR",
+        "color": "blue",
+        "text": "anyone want to pair on the landing page later?",
+        "time": 1796492859555
+      }
+    ]
+  },
+  "comments": {},
+  "notifications": [
+    {
+      "id": "n1",
+      "text": "Maya Chen replied to your thread",
+      "time": 1796492859555,
+      "read": false
+    }
+  ],
+  "reports": [],
+  "votesByUser": {},
+  "members": [
+    {
+      "name": "Maya Chen",
+      "avatar": "MC",
+      "color": "lilac"
+    },
+    {
+      "name": "Jordan Lee",
+      "avatar": "JL",
+      "color": "mint"
+    },
+    {
+      "name": "Priya Shah",
+      "avatar": "PS",
+      "color": "peach"
+    },
+    {
+      "name": "Alex Rivera",
+      "avatar": "AR",
+      "color": "blue"
+    },
+    {
+      "name": "Sam Okafor",
+      "avatar": "SO",
+      "color": "yellow"
+    }
+  ]
+}
