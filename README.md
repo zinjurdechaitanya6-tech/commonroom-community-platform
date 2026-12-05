@@ -12,11 +12,13 @@ For product and engineering managers, Commonroom provides a self-hostable, multi
 
 ## Screenshots
 
-Screenshots and architecture visuals are stored in the `images/` directory and linked below:
+Screenshots and application views are stored in the `images/` directory:
 
-- Workspace Feed and Onboarding: ![Workspace Feed](images/workspace-feed.png)
-- Post Thread and Voting: ![Post Thread](images/post-thread.png)
-- Real-Time Chat and Direct Messages: ![Real-Time Chat](images/realtime-chat.png)
+![Dashboard 1](images/Dashboard%201%20PR5.png)
+
+![Dashboard 2](images/Dashboard%202%20PR5.png)
+
+![Dashboard 3](images/Dashboard%203%20PR5.png)
 
 ## Architecture Overview
 
